@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meeting Cost Calculator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Orbitron:wght@700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        
+        /* 7-Segment / Digital Style Font - Shadow removed */
+        .digital-led {
+            font-family: 'Orbitron', sans-serif;
+            letter-spacing: 2px;
+        }
+
+        .input-focus:focus {
+            border-color: #1a73e8;
+            box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.2);
+            outline: none;
+        }
+
+        .disabled-btn {
+            background-color: #dadce0 !important;
+            cursor: not-allowed;
+            color: #70757a !important;
+            box-shadow: none !important;
+        }
+
+        /* Hotel Clock Casing */
+        .clock-case {
+            background: #1a1a1a;
+            border: 4px solid #333;
+            border-radius: 12px;
+            box-shadow: inset 0 2px 10px rgba(0,0,0,0.8), 0 10px 20px rgba(0,0,0,0.3);
+            padding: 20px;
+            min-width: 320px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* The "Glass" over the LED */
+        .clock-screen {
+            background: #0a0a0a;
+            border-radius: 4px;
+            padding: 15px;
+            border: 1px solid #222;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .led-dim {
+            color: #450a0a; /* Dim "unlit" segments look */
+            position: absolute;
+            z-index: 1;
+            user-select: none;
+        }
+
+        .led-bright {
+            color: #ff3131;
+            position: relative;
+            z-index: 2;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-6">
+
+    <div class="bg-white p-12 rounded-3xl shadow-xl border border-gray-200 max-w-5xl w-full">
+        <!-- Improved SVG Logo Section -->
+        <div class="flex flex-col items-center mb-10">
+            <div class="mb-6">
+                <svg width="80" height="80" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <!-- Clock Body -->
+                    <rect x="10" y="30" width="80" height="50" rx="8" fill="#2d2e30" />
+                    <rect x="15" y="35" width="70" height="40" rx="4" fill="#121212" />
+                    
+                    <!-- Buttons on top -->
+                    <rect x="25" y="22" width="12" height="8" rx="2" fill="#4a4b4d" />
+                    <rect x="63" y="22" width="12" height="8" rx="2" fill="#4a4b4d" />
+                    
+                    <!-- Question Marks properly centered on "screen" -->
+                    <text x="50%" y="62" dominant-baseline="middle" text-anchor="middle" fill="#ef4444" font-family="monospace" font-size="22" font-weight="bold" style="letter-spacing: 2px;">??:??</text>
+                    
+                    <!-- Feet -->
+                    <path d="M25 80 L20 88" stroke="#2d2e30" stroke-width="4" stroke-linecap="round"/>
+                    <path d="M75 80 L80 88" stroke="#2d2e30" stroke-width="4" stroke-linecap="round"/>
+                </svg>
+            </div>
+            <h1 class="text-3xl font-bold text-gray-900 text-center tracking-tight">Are meetings costly? <span class="text-blue-600">Yes, yes they are.</span></h1>
+        </div>
+
+        <!-- Input Section -->
+        <div class="flex flex-wrap items-end justify-center gap-6 mb-12">
+            <!-- People -->
+            <div class="flex flex-col gap-2">
+                <label class="text-xs font-bold text-gray-400 uppercase tracking-widest px-1">Participants</label>
+                <select id="peopleCount" class="bg-gray-50 border border-gray-300 text-gray-900 text-base rounded-xl p-3 w-40 input-focus transition-all">
+                    <option value="" disabled selected>Select size</option>
+                    <script>
+                        const select = document.getElementById('peopleCount');
+                        for(let i=1; i<=25; i++) {
+                            const opt = document.createElement('option');
+                            opt.value = i;
+                            opt.innerHTML = i + (i === 1 ? ' Person' : ' People');
+                            select.appendChild(opt);
+                        }
+                    </script>
+                </select>
+            </div>
+
+            <!-- Hourly Rate -->
+            <div class="flex flex-col gap-2">
+                <label class="text-xs font-bold text-gray-400 uppercase tracking-widest px-1">Avg $/hr</label>
+                <div class="relative">
+                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">$</span>
+                    <input type="number" id="hourlyRate" placeholder="100" class="bg-gray-50 border border-gray-300 text-gray-900 text-base rounded-xl p-3 pl-7 w-32 input-focus transition-all">
+                </div>
+            </div>
+
+            <!-- Duration -->
+            <div class="flex flex-col gap-2">
+                <label class="text-xs font-bold text-gray-400 uppercase tracking-widest px-1">Duration (min)</label>
+                <input type="number" id="duration" placeholder="60" class="bg-gray-50 border border-gray-300 text-gray-900 text-base rounded-xl p-3 w-32 input-focus transition-all">
+            </div>
+
+            <!-- Compute Button -->
+            <button id="computeBtn" disabled class="disabled-btn bg-gray-900 hover:bg-black text-white font-bold py-3 px-8 rounded-xl transition-all h-[52px] shadow-lg shadow-gray-200">
+                Start Counting
+            </button>
+        </div>
+
+        <!-- Result Section: Hotel Clock -->
+        <div class="flex flex-col items-center">
+            <div class="clock-case">
+                <div class="clock-screen">
+                    <!-- Dim background segments for effect -->
+                    <span class="digital-led text-6xl led-dim" aria-hidden="true">$ 888,888.88</span>
+                    <!-- Active segments -->
+                    <span class="digital-led text-6xl led-bright" id="resultDisplay">$ 0.00</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const peopleInput = document.getElementById('peopleCount');
+        const rateInput = document.getElementById('hourlyRate');
+        const durationInput = document.getElementById('duration');
+        const computeBtn = document.getElementById('computeBtn');
+        const resultDisplay = document.getElementById('resultDisplay');
+
+        function validate() {
+            const isValid = peopleInput.value !== "" && 
+                            rateInput.value !== "" && 
+                            parseFloat(rateInput.value) >= 0 &&
+                            durationInput.value !== "" && 
+                            parseFloat(durationInput.value) >= 0;
+            
+            computeBtn.disabled = !isValid;
+            if (isValid) {
+                computeBtn.classList.remove('disabled-btn');
+            } else {
+                computeBtn.classList.add('disabled-btn');
+            }
+        }
+
+        function calculate() {
+            const people = parseInt(peopleInput.value);
+            const rate = parseFloat(rateInput.value);
+            const durationMin = parseFloat(durationInput.value);
+
+            const totalCost = (people * rate) * (durationMin / 60);
+
+            // Update result
+            resultDisplay.textContent = `$ ${totalCost.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+        }
+
+        peopleInput.addEventListener('change', validate);
+        rateInput.addEventListener('input', validate);
+        durationInput.addEventListener('input', validate);
+        computeBtn.addEventListener('click', calculate);
+
+        validate();
+    </script>
+</body>
+</html>
